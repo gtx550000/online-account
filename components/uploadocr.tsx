@@ -1,6 +1,12 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   UploadCloud,
   FileText,
@@ -22,8 +28,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 // --- CONFIG ---
-// ถ้าไม่ใช้ env ก็ใส่ไว้ตรงนี้ได้เลย
-const API_URL = "https://unmeandering-perry-pentahydrated.ngrok-free.dev";
+// 👇 ใส่ URL ของ ngrok (โดเมนถาวรจาก Dashboard) แค่ "ครั้งเดียว"
+// ตัวอย่าง: const API_URL = "https://ssw-ocr.ngrok-free.app";
+const API_URL = "";
 
 // --- Types ---
 type UploadState = "idle" | "preview" | "processing" | "completed";
@@ -41,42 +48,20 @@ type FormState = {
   dueDate: string;
   clientName: string;
   email: string;
-  company: string; // แสดงหัวบิล (ผู้ขาย)
-  address: string; // ใน UI คุณมีช่องเดียว -> ผม map เป็น "ที่อยู่ลูกค้า" ให้ (buyerAddress)
+  company: string;
+  address: string;
   city: string;
   state: string;
   zip: string;
   country: string;
-  taxId: string; // ของลูกค้า
+  taxId: string;
   items: ItemRow[];
 };
-
-// ================= Helper (ประกาศครั้งเดียวพอ) =================
-function deepGet(obj: any, path: string) {
-  if (!obj) return undefined;
-  return path.split(".").reduce((acc, key) => {
-    if (acc === undefined || acc === null) return undefined;
-    return (acc as any)[key];
-  }, obj);
-}
-
-function pickFirstPath<T = any>(obj: any, paths: string[], fallback?: T): T | undefined {
-  for (const p of paths) {
-    const v = p.includes(".") ? deepGet(obj, p) : obj?.[p];
-    if (v !== undefined && v !== null && v !== "") return v as T;
-  }
-  return fallback;
-}
-
-function toNumber(v: any, fallback = 0) {
-  const n = Number(String(v ?? "").replace(/,/g, ""));
-  return Number.isFinite(n) ? n : fallback;
-}
-// ================================================================
 
 export default function UploadTemplatePage() {
   const router = useRouter();
 
+  // --- States ---
   const [uploadState, setUploadState] = useState<UploadState>("idle");
   const [file, setFile] = useState<File | null>(null);
   const [dragActive, setDragActive] = useState(false);
@@ -85,6 +70,7 @@ export default function UploadTemplatePage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [rawExtractedJson, setRawExtractedJson] = useState<any>(null);
 
+  // ฟอร์มหลักที่จะเอาไปใช้ต่อ
   const [formData, setFormData] = useState<FormState>({
     invoiceNo: "",
     issueDate: "",
@@ -103,6 +89,7 @@ export default function UploadTemplatePage() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // --- Step Logic ---
   const currentStep = useMemo(() => {
     switch (uploadState) {
       case "idle":
@@ -117,6 +104,7 @@ export default function UploadTemplatePage() {
     }
   }, [uploadState]);
 
+  // Preview URL for original file
   const previewUrl = useMemo(() => {
     if (!file) return null;
     return URL.createObjectURL(file);
@@ -128,27 +116,45 @@ export default function UploadTemplatePage() {
     };
   }, [previewUrl]);
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+  // --- Handlers ---
+  const handleInputChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
+  ) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleItemChange = (id: number, field: keyof ItemRow, value: string | number) => {
+  const handleItemChange = (
+    id: number,
+    field: keyof ItemRow,
+    value: string | number
+  ) => {
     setFormData((prev) => ({
       ...prev,
-      items: prev.items.map((item) => (item.id === id ? { ...item, [field]: value } : item)),
+      items: prev.items.map((item) =>
+        item.id === id ? { ...item, [field]: value } : item
+      ),
     }));
   };
 
   const addItem = () => {
     setFormData((prev) => {
-      const newId = prev.items.length > 0 ? Math.max(...prev.items.map((i) => i.id)) + 1 : 1;
-      return { ...prev, items: [...prev.items, { id: newId, desc: "", qty: 1, price: 0 }] };
+      const newId =
+        prev.items.length > 0
+          ? Math.max(...prev.items.map((i) => i.id)) + 1
+          : 1;
+      return {
+        ...prev,
+        items: [...prev.items, { id: newId, desc: "", qty: 1, price: 0 }],
+      };
     });
   };
 
   const removeItem = (id: number) => {
-    setFormData((prev) => ({ ...prev, items: prev.items.filter((i) => i.id !== id) }));
+    setFormData((prev) => ({
+      ...prev,
+      items: prev.items.filter((i) => i.id !== id),
+    }));
   };
 
   const handleFile = (selectedFile: File) => {
@@ -165,16 +171,13 @@ export default function UploadTemplatePage() {
     if (e.type === "dragleave") setDragActive(false);
   }, []);
 
-  const handleDrop = useCallback(
-    (e: React.DragEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
-      setDragActive(false);
-      const f = e.dataTransfer.files?.[0];
-      if (f) handleFile(f);
-    },
-    []
-  );
+  const handleDrop = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragActive(false);
+    const f = e.dataTransfer.files?.[0];
+    if (f) handleFile(f);
+  }, []);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
@@ -205,6 +208,7 @@ export default function UploadTemplatePage() {
     });
   };
 
+  // --- Calculations ---
   const subtotal = formData.items.reduce(
     (sum, item) => sum + Number(item.qty || 0) * Number(item.price || 0),
     0
@@ -212,20 +216,17 @@ export default function UploadTemplatePage() {
   const tax = subtotal * 0.07;
   const total = subtotal + tax;
 
-  // =================== OCR CALL (แก้ครบ) ===================
+  // --- CORE: Connect to Colab OCR API ---
   const startOCRProcess = async () => {
     if (!file) {
       alert("กรุณาเลือกไฟล์ก่อน");
       return;
     }
 
-    // env ต้องเป็น NEXT_PUBLIC_... ถึงจะอ่านได้ใน client component
-    const baseFromEnv = (process.env.NEXT_PUBLIC_OCR_API_URL ?? "").trim();
-    const baseFromConst = (API_URL ?? "").trim();
-
-    const baseUrl = (baseFromEnv || baseFromConst).replace(/\/+$/, "");
-    if (!baseUrl) {
-      alert("ยังไม่ได้ตั้งค่า OCR API URL (API_URL หรือ NEXT_PUBLIC_OCR_API_URL)");
+    if (!API_URL || API_URL.includes("your-fixed-domain")) {
+      alert(
+        "กรุณาแก้ค่าคงที่ API_URL ด้านบนไฟล์ uploadocr.tsx ให้เป็น URL ngrok จริงก่อนครับ"
+      );
       return;
     }
 
@@ -237,17 +238,18 @@ export default function UploadTemplatePage() {
       const fd = new FormData();
       fd.append("file", file);
 
-      const res = await fetch(`${baseUrl}/extract`, {
+      const cleanUrl = API_URL.replace(/\/+$/, "");
+
+      const res = await fetch(`${cleanUrl}/extract`, {
         method: "POST",
         headers: {
           "x-api-key": "dev-secret-key",
-          "ngrok-skip-browser-warning": "true",
         },
         body: fd,
       });
 
       if (!res.ok) {
-        const msg = await res.text().catch(() => "");
+        const msg = await res.text();
         throw new Error(msg || `HTTP ${res.status}`);
       }
 
@@ -255,119 +257,41 @@ export default function UploadTemplatePage() {
       console.log("OCR /extract result:", data);
       setRawExtractedJson(data);
 
-      const extractedRoot = data?.extracted ?? data ?? {};
-      const documentObj = extractedRoot?.document ?? extractedRoot ?? {};
+      const extracted = data?.extracted ?? {};
+      // รองรับทั้งกรณี { document, items } และกรณี flat
+      const doc = extracted.document ?? extracted;
+      const itemsFromApi: any[] = Array.isArray(extracted.items)
+        ? extracted.items
+        : [];
 
-      const buyerObj =
-        extractedRoot?.buyer ??
-        extractedRoot?.buyer_info ??
-        extractedRoot?.customer ??
-        extractedRoot?.client ??
-        {};
-
-      const sellerObj =
-        extractedRoot?.seller ??
-        extractedRoot?.seller_info ??
-        extractedRoot?.issuer ??
-        extractedRoot?.company ??
-        {};
-
-      const itemsRaw =
-        (Array.isArray(extractedRoot?.items) && extractedRoot.items) ||
-        (Array.isArray(extractedRoot?.line_items) && extractedRoot.line_items) ||
-        (Array.isArray(documentObj?.items) && documentObj.items) ||
-        (Array.isArray(documentObj?.line_items) && documentObj.line_items) ||
-        [];
-
-      // --- document ---
-      const invoiceNo =
-        pickFirstPath<string>(documentObj, ["invoice_no", "invoiceNo", "doc_no", "docNo", "number", "no"]) ??
-        pickFirstPath<string>(extractedRoot, ["invoice_no", "invoiceNo", "doc_no", "docNo", "number", "no"]) ??
-        "";
-
-      const issueDate =
-        pickFirstPath<string>(documentObj, ["date", "issue_date", "invoice_date", "issued_at"]) ??
-        pickFirstPath<string>(extractedRoot, ["date", "issue_date", "invoice_date", "issued_at"]) ??
-        "";
-
-      // --- buyer ---
-      const buyerName =
-        pickFirstPath<string>(buyerObj, ["name", "company", "company_name", "buyer_name"]) ??
-        pickFirstPath<string>(documentObj, ["buyer_name", "customer_name", "client_name", "bill_to_name"]) ??
-        pickFirstPath<string>(extractedRoot, ["buyer_name", "customer_name", "client_name", "bill_to_name"]) ??
-        "";
-
-      const buyerTaxId =
-        pickFirstPath<string>(buyerObj, ["tax_id", "taxId", "vat_id", "vatId"]) ??
-        pickFirstPath<string>(documentObj, ["buyer_tax_id", "customer_tax_id", "tax_id"]) ??
-        pickFirstPath<string>(extractedRoot, ["buyer_tax_id", "customer_tax_id", "tax_id"]) ??
-        "";
-
-      const buyerAddress =
-        pickFirstPath<string>(buyerObj, ["address", "full_address", "addr"]) ??
-        pickFirstPath<string>(documentObj, ["buyer_address", "customer_address", "bill_to_address"]) ??
-        pickFirstPath<string>(extractedRoot, ["buyer_address", "customer_address", "bill_to_address"]) ??
-        "";
-
-      // --- seller ---
-      const sellerName =
-        pickFirstPath<string>(sellerObj, ["name", "company", "company_name", "seller_name"]) ??
-        pickFirstPath<string>(documentObj, ["seller_name", "from_name", "issuer_name"]) ??
-        pickFirstPath<string>(extractedRoot, ["seller_name", "from_name", "issuer_name"]) ??
-        "";
-
-      const sellerAddress =
-        pickFirstPath<string>(sellerObj, ["address", "full_address", "addr"]) ??
-        pickFirstPath<string>(documentObj, ["seller_address", "from_address", "issuer_address"]) ??
-        pickFirstPath<string>(extractedRoot, ["seller_address", "from_address", "issuer_address"]) ??
-        "";
-
-      // --- items ---
-      const mappedItems: ItemRow[] = (itemsRaw as any[]).map((it, idx) => {
-        const desc =
-          pickFirstPath<string>(it, ["description", "desc", "name", "item_name", "product", "title"], "") || "";
-
-        const qty = toNumber(pickFirstPath<any>(it, ["qty", "quantity", "amount_qty", "count"], 1), 1);
-
-        const unitPrice = toNumber(
-          pickFirstPath<any>(it, ["unit_price", "unitPrice", "price", "rate"], undefined),
-          NaN
-        );
-
-        const lineTotal = toNumber(pickFirstPath<any>(it, ["amount", "total", "line_total", "lineTotal"], undefined), NaN);
-
-        const finalPrice =
-          Number.isFinite(unitPrice) ? unitPrice : Number.isFinite(lineTotal) && qty ? lineTotal / qty : 0;
-
-        return {
-          id: idx + 1,
-          desc,
-          qty: Number.isFinite(qty) && qty > 0 ? qty : 1,
-          price: Number.isFinite(finalPrice) ? finalPrice : 0,
-        };
-      });
-
-      // ✅ IMPORTANT: ใน UI มี address ช่องเดียว
-      // ผมเลือกให้ address = buyerAddress (ที่อยู่ลูกค้า)
-      // ถ้าคุณอยากให้ address = sellerAddress ให้สลับบรรทัดนี้
-      const mappedAddress = buyerAddress || sellerAddress || "";
-
+      // map ลง formData แบบระวัง null/undefined
       setFormData((prev) => ({
         ...prev,
-        invoiceNo: invoiceNo || prev.invoiceNo,
-        issueDate: issueDate || prev.issueDate,
-        dueDate: prev.dueDate,
-
-        clientName: buyerName || prev.clientName,
-        taxId: buyerTaxId || prev.taxId,
-
-        // แสดงหัวบิล: ผู้ขาย
-        company: sellerName || prev.company,
-
-        // ช่อง address เดียว: ใช้ที่อยู่ลูกค้า (buyer)
-        address: mappedAddress || prev.address,
-
-        items: mappedItems.length ? mappedItems : prev.items,
+        invoiceNo: doc.invoice_no ?? prev.invoiceNo ?? "",
+        issueDate: doc.date ?? prev.issueDate ?? "",
+        dueDate: prev.dueDate ?? "",
+        clientName: doc.buyer_name ?? prev.clientName ?? "",
+        email: prev.email ?? "",
+        company: doc.buyer_name ?? doc.seller_name ?? prev.company ?? "",
+        address:
+          doc.buyer_address ??
+          doc.seller_address ??
+          prev.address ??
+          "",
+        city: prev.city ?? "",
+        state: prev.state ?? "",
+        zip: prev.zip ?? "",
+        country: prev.country || "Thailand",
+        taxId: doc.buyer_tax_id ?? doc.seller_tax_id ?? prev.taxId ?? "",
+        items:
+          itemsFromApi.length > 0
+            ? itemsFromApi.map((item, idx) => ({
+                id: idx + 1,
+                desc: item.description ?? "",
+                qty: Number(item.qty ?? 1),
+                price: Number(item.unit_price ?? 0),
+              }))
+            : prev.items,
       }));
 
       setUploadState("completed");
@@ -379,7 +303,6 @@ export default function UploadTemplatePage() {
       setIsApiLoading(false);
     }
   };
-  // ==========================================================
 
   // --- Styles ---
   const inputClass =
@@ -400,15 +323,24 @@ export default function UploadTemplatePage() {
             <ChevronLeft size={24} />
           </Link>
           <div>
-            <h1 className="text-lg font-bold text-slate-800">สร้างเทมเพลตใหม่ (OCR Import)</h1>
-            <p className="text-xs text-slate-500">แปลงไฟล์เอกสารรูปภาพหรือ PDF ให้เป็นแบบฟอร์ม</p>
-            <p className="text-[10px] text-slate-400 mt-1">ใช้ API: {API_URL}</p>
+            <h1 className="text-lg font-bold text-slate-800">
+              สร้างเทมเพลตใหม่ (OCR Import)
+            </h1>
+            <p className="text-xs text-slate-500">
+              แปลงไฟล์เอกสารรูปภาพหรือ PDF ให้เป็นแบบฟอร์ม
+            </p>
+            <p className="text-[10px] text-slate-400 mt-1">
+              ใช้ API: {API_URL || "ยังไม่ได้ตั้งค่า API_URL"}
+            </p>
           </div>
         </div>
 
+        {/* Status Badge */}
         <div className="flex items-center gap-2 bg-green-50 px-3 py-1.5 rounded-full border border-green-200">
           <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-          <span className="text-xs font-medium text-green-700">API Connected</span>
+          <span className="text-xs font-medium text-green-700">
+            API Connected
+          </span>
         </div>
       </header>
 
@@ -419,19 +351,37 @@ export default function UploadTemplatePage() {
           <div
             className="absolute top-4 left-0 h-1 bg-blue-600 -z-10 -translate-y-1/2 rounded-full transition-all duration-500 ease-in-out"
             style={{
-              width: currentStep === 1 ? "0%" : currentStep === 2 ? "50%" : "100%",
+              width:
+                currentStep === 1 ? "0%" : currentStep === 2 ? "50%" : "100%",
             }}
           />
-          <StepItem stepNumber={1} currentStep={currentStep} label="อัปโหลดไฟล์" icon={<UploadCloud size={16} />} />
-          <StepItem stepNumber={2} currentStep={currentStep} label="ตรวจสอบข้อมูล" icon={<FileInput size={16} />} />
-          <StepItem stepNumber={3} currentStep={currentStep} label="บันทึกเทมเพลต" icon={<Wand2 size={16} />} />
+          <StepItem
+            stepNumber={1}
+            currentStep={currentStep}
+            label="อัปโหลดไฟล์"
+            icon={<UploadCloud size={16} />}
+          />
+          <StepItem
+            stepNumber={2}
+            currentStep={currentStep}
+            label="ตรวจสอบข้อมูล"
+            icon={<FileInput size={16} />}
+          />
+          <StepItem
+            stepNumber={3}
+            currentStep={currentStep}
+            label="บันทึกเทมเพลต"
+            icon={<Wand2 size={16} />}
+          />
         </div>
       </div>
 
       <main
-        className={`flex-1 flex flex-col ${uploadState === "idle" ? "items-center justify-center p-6" : ""} w-full mx-auto`}
+        className={`flex-1 flex flex-col ${
+          uploadState === "idle" ? "items-center justify-center p-6" : ""
+        } w-full mx-auto`}
       >
-        {/* IDLE */}
+        {/* --- STATE 1: IDLE --- */}
         {uploadState === "idle" && (
           <div className="w-full max-w-2xl animate-in fade-in zoom-in duration-300 mt-10">
             <div
@@ -446,12 +396,22 @@ export default function UploadTemplatePage() {
               onDrop={handleDrop}
               onClick={openFilePicker}
             >
-              <input ref={fileInputRef} type="file" className="hidden" accept=".pdf,.jpg,.jpeg,.png" onChange={handleFileChange} />
+              <input
+                ref={fileInputRef}
+                type="file"
+                className="hidden"
+                accept=".pdf,.jpg,.jpeg,.png"
+                onChange={handleFileChange}
+              />
               <div className="w-16 h-16 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center mb-6">
                 <UploadCloud size={32} />
               </div>
-              <h3 className="text-xl font-semibold text-slate-800 mb-2">อัปโหลด PDF หรือถ่ายรูปเอกสาร</h3>
-              <p className="text-slate-500 mb-8">ลากไฟล์มาวางที่นี่ หรือคลิกเพื่อเลือกไฟล์</p>
+              <h3 className="text-xl font-semibold text-slate-800 mb-2">
+                อัปโหลด PDF หรือถ่ายรูปเอกสาร
+              </h3>
+              <p className="text-slate-500 mb-8">
+                ลากไฟล์มาวางที่นี่ หรือคลิกเพื่อเลือกไฟล์
+              </p>
               <button className="bg-white border border-slate-300 text-slate-700 px-6 py-2.5 rounded-md font-medium shadow-sm">
                 เลือกไฟล์จากเครื่อง
               </button>
@@ -459,18 +419,21 @@ export default function UploadTemplatePage() {
           </div>
         )}
 
-        {/* PREVIEW */}
+        {/* --- STATE 2: PREVIEW & VERIFICATION --- */}
         {uploadState === "preview" && file && (
           <div className="flex flex-col lg:flex-row h-[calc(100vh-140px)] animate-in fade-in duration-500">
             {/* LEFT FORM */}
             <div className="w-full lg:w-1/2 overflow-y-auto bg-white border-r border-slate-200">
               <div className="p-8 max-w-xl mx-auto space-y-10">
                 {errorMsg && (
-                  <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg p-3">{errorMsg}</div>
+                  <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg p-3">
+                    {errorMsg}
+                  </div>
                 )}
 
                 <div className="bg-blue-50 p-4 rounded border border-blue-200 text-sm text-blue-800 mb-4">
-                  💡 <strong>ขั้นตอนถัดไป:</strong> คลิก <span className="font-semibold">OCR Scan &amp; Fill</span>{" "}
+                  💡 <strong>ขั้นตอนถัดไป:</strong> คลิก{" "}
+                  <span className="font-semibold">OCR Scan &amp; Fill</span>{" "}
                   เพื่อส่งภาพไปยัง AI และกรอกข้อมูลอัตโนมัติ
                 </div>
 
@@ -483,15 +446,34 @@ export default function UploadTemplatePage() {
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label className={labelClass}>เลขที่เอกสาร</label>
-                      <input type="text" name="invoiceNo" value={formData.invoiceNo} onChange={handleInputChange} className={inputClass} />
+                      <input
+                        type="text"
+                        name="invoiceNo"
+                        value={formData.invoiceNo}
+                        onChange={handleInputChange}
+                        className={inputClass}
+                      />
                     </div>
                     <div>
                       <label className={labelClass}>วันที่ออกเอกสาร</label>
-                      <input type="text" placeholder="YYYY-MM-DD" name="issueDate" value={formData.issueDate} onChange={handleInputChange} className={inputClass} />
+                      <input
+                        type="text"
+                        placeholder="YYYY-MM-DD"
+                        name="issueDate"
+                        value={formData.issueDate}
+                        onChange={handleInputChange}
+                        className={inputClass}
+                      />
                     </div>
                     <div>
                       <label className={labelClass}>วันครบกำหนด</label>
-                      <input type="date" name="dueDate" value={formData.dueDate} onChange={handleInputChange} className={inputClass} />
+                      <input
+                        type="date"
+                        name="dueDate"
+                        value={formData.dueDate}
+                        onChange={handleInputChange}
+                        className={inputClass}
+                      />
                     </div>
                   </div>
                 </section>
@@ -503,12 +485,26 @@ export default function UploadTemplatePage() {
                     ข้อมูลลูกค้า (Client)
                   </h2>
                   <div>
-                    <label className={labelClass}>ชื่อลูกค้า / บริษัท (Buyer)</label>
-                    <input type="text" name="clientName" value={formData.clientName} onChange={handleInputChange} className={inputClass} />
+                    <label className={labelClass}>
+                      ชื่อลูกค้า / บริษัท (Buyer)
+                    </label>
+                    <input
+                      type="text"
+                      name="clientName"
+                      value={formData.clientName}
+                      onChange={handleInputChange}
+                      className={inputClass}
+                    />
                   </div>
                   <div className="mt-4">
                     <label className={labelClass}>อีเมลลูกค้า</label>
-                    <input type="email" name="email" value={formData.email} onChange={handleInputChange} className={inputClass} />
+                    <input
+                      type="email"
+                      name="email"
+                      value={formData.email}
+                      onChange={handleInputChange}
+                      className={inputClass}
+                    />
                   </div>
                 </section>
 
@@ -520,12 +516,24 @@ export default function UploadTemplatePage() {
                   </h2>
                   <div className="space-y-4">
                     <div>
-                      <label className={labelClass}>ที่อยู่ (Buyer/Seller)</label>
-                      <input type="text" name="address" value={formData.address} onChange={handleInputChange} className={inputClass} />
+                      <label className={labelClass}>ที่อยู่</label>
+                      <input
+                        type="text"
+                        name="address"
+                        value={formData.address}
+                        onChange={handleInputChange}
+                        className={inputClass}
+                      />
                     </div>
                     <div>
-                      <label className={labelClass}>เลขผู้เสียภาษี (Buyer)</label>
-                      <input type="text" name="taxId" value={formData.taxId} onChange={handleInputChange} className={inputClass} />
+                      <label className={labelClass}>เลขผู้เสียภาษี</label>
+                      <input
+                        type="text"
+                        name="taxId"
+                        value={formData.taxId}
+                        onChange={handleInputChange}
+                        className={inputClass}
+                      />
                     </div>
                   </div>
                 </section>
@@ -538,33 +546,60 @@ export default function UploadTemplatePage() {
                   </h2>
                   <div className="space-y-3">
                     {formData.items.map((item) => (
-                      <div key={item.id} className="p-4 border border-slate-200 rounded-lg bg-slate-50/30 relative group">
+                      <div
+                        key={item.id}
+                        className="p-4 border border-slate-200 rounded-lg bg-slate-50/30 relative group"
+                      >
                         <div className="space-y-3">
                           <div>
-                            <label className="text-xs font-medium text-slate-500">รายละเอียด</label>
+                            <label className="text-xs font-medium text-slate-500">
+                              รายละเอียด
+                            </label>
                             <input
                               type="text"
                               value={item.desc}
-                              onChange={(e) => handleItemChange(item.id, "desc", e.target.value)}
+                              onChange={(e) =>
+                                handleItemChange(
+                                  item.id,
+                                  "desc",
+                                  e.target.value
+                                )
+                              }
                               className="block w-full border-slate-300 rounded text-sm focus:ring-blue-500 focus:border-blue-500 mt-1"
                             />
                           </div>
                           <div className="flex gap-3">
                             <div className="w-24">
-                              <label className="text-xs font-medium text-slate-500">จำนวน</label>
+                              <label className="text-xs font-medium text-slate-500">
+                                จำนวน
+                              </label>
                               <input
                                 type="number"
                                 value={item.qty}
-                                onChange={(e) => handleItemChange(item.id, "qty", Number(e.target.value))}
+                                onChange={(e) =>
+                                  handleItemChange(
+                                    item.id,
+                                    "qty",
+                                    Number(e.target.value)
+                                  )
+                                }
                                 className="block w-full border-slate-300 rounded text-sm text-right mt-1"
                               />
                             </div>
                             <div className="flex-1">
-                              <label className="text-xs font-medium text-slate-500">ราคา/หน่วย</label>
+                              <label className="text-xs font-medium text-slate-500">
+                                ราคา/หน่วย
+                              </label>
                               <input
                                 type="number"
                                 value={item.price}
-                                onChange={(e) => handleItemChange(item.id, "price", Number(e.target.value))}
+                                onChange={(e) =>
+                                  handleItemChange(
+                                    item.id,
+                                    "price",
+                                    Number(e.target.value)
+                                  )
+                                }
                                 className="block w-full border-slate-300 rounded text-sm text-right mt-1"
                               />
                             </div>
@@ -590,6 +625,7 @@ export default function UploadTemplatePage() {
                   </div>
                 </section>
 
+                {/* Action bar */}
                 <div className="sticky bottom-0 bg-white py-4 border-t border-slate-100 flex gap-3 mt-8">
                   <button
                     type="button"
@@ -597,7 +633,11 @@ export default function UploadTemplatePage() {
                     disabled={isApiLoading}
                     className="flex-1 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white py-3 rounded-lg font-medium shadow-sm transition-all flex justify-center items-center gap-2"
                   >
-                    {isApiLoading ? <Loader2 size={18} className="animate-spin" /> : <Wand2 size={18} />}
+                    {isApiLoading ? (
+                      <Loader2 size={18} className="animate-spin" />
+                    ) : (
+                      <Wand2 size={18} />
+                    )}
                     OCR Scan &amp; Fill
                   </button>
 
@@ -612,13 +652,15 @@ export default function UploadTemplatePage() {
               </div>
             </div>
 
-            {/* RIGHT PREVIEW */}
+            {/* RIGHT: PREVIEW */}
             <div className="hidden lg:block w-1/2 bg-slate-100/80 border-l border-slate-200 relative overflow-y-auto p-8">
               <div className="absolute top-6 right-6 z-10 flex bg-white rounded-lg shadow-sm border border-slate-200 p-1">
                 <button
                   onClick={() => setViewMode("preview")}
                   className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all flex items-center gap-2 ${
-                    viewMode === "preview" ? "bg-slate-900 text-white shadow-sm" : "text-slate-500 hover:bg-slate-50"
+                    viewMode === "preview"
+                      ? "bg-slate-900 text-white shadow-sm"
+                      : "text-slate-500 hover:bg-slate-50"
                   }`}
                 >
                   <FileText size={14} /> ตัวอย่าง
@@ -626,7 +668,9 @@ export default function UploadTemplatePage() {
                 <button
                   onClick={() => setViewMode("original")}
                   className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all flex items-center gap-2 ${
-                    viewMode === "original" ? "bg-slate-900 text-white shadow-sm" : "text-slate-500 hover:bg-slate-50"
+                    viewMode === "original"
+                      ? "bg-slate-900 text-white shadow-sm"
+                      : "text-slate-500 hover:bg-slate-50"
                   }`}
                 >
                   <Eye size={14} /> ต้นฉบับ
@@ -636,28 +680,42 @@ export default function UploadTemplatePage() {
               {viewMode === "original" ? (
                 <div className="w-full h-full flex items-center justify-center">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={previewUrl ?? ""} alt="Original" className="max-w-full shadow-lg rounded border border-slate-300 bg-white" />
+                  <img
+                    src={previewUrl ?? ""}
+                    alt="Original"
+                    className="max-w-full shadow-lg rounded border border-slate-300 bg-white"
+                  />
                 </div>
               ) : (
                 <div className="w-full max-w-[650px] mx-auto bg-white shadow-xl rounded-sm min-h-[800px] p-10 text-slate-800 text-sm animate-in zoom-in-95 duration-300">
                   <div className="flex justify-between items-start mb-10 border-b border-slate-100 pb-8">
                     <div>
-                      <span className="font-bold text-lg text-slate-800">{formData.company || "Seller Name"}</span>
+                      <span className="font-bold text-lg text-slate-800">
+                        {formData.company || "Seller Name"}
+                      </span>
                       <p className="text-xs text-slate-500 mt-1 flex items-center gap-1">
                         <MapPin size={12} />
-                        {formData.address || "Address ..."}
+                        {formData.address || "Seller address ..."}
                       </p>
                     </div>
                     <div className="text-right">
-                      <p className="font-mono font-bold text-lg text-slate-900">{formData.invoiceNo || "INV-XXXX"}</p>
+                      <p className="font-mono font-bold text-lg text-slate-900">
+                        {formData.invoiceNo || "INV-XXXX"}
+                      </p>
                       <p className="text-slate-500">{formData.issueDate}</p>
                     </div>
                   </div>
 
                   <div className="mb-6">
-                    <h3 className="text-xs font-semibold text-slate-500 uppercase mb-1">Bill To</h3>
-                    <p className="font-semibold text-slate-900">{formData.clientName || "Client name"}</p>
-                    <p className="text-xs text-slate-500">Tax ID: {formData.taxId || "-"}</p>
+                    <h3 className="text-xs font-semibold text-slate-500 uppercase mb-1">
+                      Bill To
+                    </h3>
+                    <p className="font-semibold text-slate-900">
+                      {formData.clientName || "Client name"}
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      Tax ID: {formData.taxId || "-"}
+                    </p>
                   </div>
 
                   <table className="w-full text-left mb-8 text-sm">
@@ -674,8 +732,12 @@ export default function UploadTemplatePage() {
                         <tr key={i.id} className="border-b last:border-b-0">
                           <td className="py-2">{i.desc || "-"}</td>
                           <td className="py-2 text-right">{i.qty}</td>
-                          <td className="py-2 text-right">{i.price.toLocaleString()}</td>
-                          <td className="py-2 text-right">{(i.qty * i.price).toLocaleString()}</td>
+                          <td className="py-2 text-right">
+                            {i.price.toLocaleString()}
+                          </td>
+                          <td className="py-2 text-right">
+                            {(i.qty * i.price).toLocaleString()}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -684,11 +746,15 @@ export default function UploadTemplatePage() {
                   <div className="space-y-1 text-sm">
                     <div className="flex justify-between">
                       <span className="text-slate-500">Subtotal</span>
-                      <span className="font-medium">{subtotal.toLocaleString()}</span>
+                      <span className="font-medium">
+                        {subtotal.toLocaleString()}
+                      </span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-500">VAT 7%</span>
-                      <span className="font-medium">{tax.toLocaleString()}</span>
+                      <span className="font-medium">
+                        {tax.toLocaleString()}
+                      </span>
                     </div>
                     <div className="flex justify-between text-base font-bold mt-2">
                       <span>Total</span>
@@ -701,25 +767,36 @@ export default function UploadTemplatePage() {
           </div>
         )}
 
-        {/* PROCESSING / COMPLETED */}
+        {/* --- PROCESSING & COMPLETED STATES --- */}
         {(uploadState === "processing" || uploadState === "completed") && (
           <div className="flex-1 flex flex-col items-center justify-center p-6 min-h-[500px]">
             {uploadState === "processing" ? (
               <>
                 <div className="relative mb-8">
-                  <div className="absolute inset-0 bg-blue-100 rounded-full animate-ping opacity-75" />
+                  <div className="absolute inset-0 bg-blue-100 rounded-full animate-ping opacity-75"></div>
                   <div className="bg-white p-4 rounded-full shadow-lg border border-blue-100 relative">
-                    <Loader2 size={48} className="text-blue-600 animate-spin" />
+                    <Loader2
+                      size={48}
+                      className="text-blue-600 animate-spin"
+                    />
                   </div>
                 </div>
-                <h2 className="text-2xl font-bold text-slate-800 mb-2">กำลังวิเคราะห์ข้อมูลกับ Gemini AI...</h2>
-                <p className="text-slate-500 text-sm">กรุณารอสักครู่ (อาจใช้เวลา 10–20 วินาที)</p>
+                <h2 className="text-2xl font-bold text-slate-800 mb-2">
+                  กำลังวิเคราะห์ข้อมูลกับ Gemini AI...
+                </h2>
+                <p className="text-slate-500 text-sm">
+                  กรุณารอสักครู่ (อาจใช้เวลา 10–20 วินาที)
+                </p>
               </>
             ) : (
               <div className="flex flex-col items-center animate-in zoom-in">
                 <CheckCircle2 size={64} className="text-green-500 mb-4" />
-                <h2 className="text-2xl font-bold text-slate-800">เสร็จสมบูรณ์!</h2>
-                <p className="text-slate-500 mb-6">ดึงข้อมูลเรียบร้อยแล้ว กรุณาตรวจสอบความถูกต้อง</p>
+                <h2 className="text-2xl font-bold text-slate-800">
+                  เสร็จสมบูรณ์!
+                </h2>
+                <p className="text-slate-500 mb-6">
+                  ดึงข้อมูลเรียบร้อยแล้ว กรุณาตรวจสอบความถูกต้อง
+                </p>
                 <div className="flex gap-3">
                   <button
                     type="button"
@@ -773,7 +850,11 @@ function StepItem({
       </div>
       <span
         className={`mt-2 text-xs font-medium ${
-          isActive ? "text-blue-700" : isCompleted ? "text-blue-600" : "text-slate-400"
+          isActive
+            ? "text-blue-700"
+            : isCompleted
+            ? "text-blue-600"
+            : "text-slate-400"
         }`}
       >
         {label}
